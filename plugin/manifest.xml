@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<BlackmagicDesign>
+    <Plugin>
+        <Id>com.canette.resolve</Id>
+        <Name>Canette</Name>
+        <Version>0.1.0</Version>
+        <Description>Automatic music ducking and mini-remote for DaVinci Resolve Studio</Description>
+        <FilePath>main.js</FilePath>
+    </Plugin>
+</BlackmagicDesign>

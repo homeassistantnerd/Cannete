@@ -1,0 +1,109 @@
+name: Build Windows
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    name: Build & Package (Windows x64)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Run TypeScript tests
+        run: npm test
+
+      - name: Run Rust tests
+        run: cargo test --manifest-path native/canette-helper/Cargo.toml
+
+      - name: Build Rust helper (release)
+        run: cargo build --release --manifest-path native/canette-helper/Cargo.toml
+
+      - name: Build and stage plugin
+        run: npm run build
+
+      - name: Verify staged plugin files
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $stagedDir = "dist/com.canette.resolve"
+          # WorkflowIntegration.node is NOT bundled; install.ps1 copies it from the local DaVinci Resolve Studio installation.
+          $requiredFiles = @(
+            "manifest.xml",
+            "package.json",
+            "main.js",
+            "preload.js",
+            "renderer/index.html",
+            "bin/canette-helper.exe"
+          )
+
+          $missing = @()
+          foreach ($rel in $requiredFiles) {
+            $path = Join-Path $stagedDir $rel
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+              $missing += $path
+            }
+          }
+
+          if ($missing.Count -gt 0) {
+            Write-Error ("Missing staged plugin files:`n" + ($missing -join "`n")) -ErrorAction Continue
+            exit 1
+          }
+
+          Write-Host "Verified all $($requiredFiles.Count) staged plugin files in $stagedDir."
+
+      - name: Package Windows release zip
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $releaseDir = "release"
+          $packageRoot = Join-Path $releaseDir "package"
+          $zipPath = Join-Path $releaseDir "canette-win-x64.zip"
+
+          if (Test-Path -LiteralPath $releaseDir) {
+            Remove-Item -LiteralPath $releaseDir -Recurse -Force
+          }
+
+          New-Item -ItemType Directory -Path $packageRoot -Force | Out-Null
+          Copy-Item -LiteralPath "dist/com.canette.resolve" -Destination (Join-Path $packageRoot "com.canette.resolve") -Recurse -Force
+          Copy-Item -LiteralPath "scripts/install.ps1" -Destination (Join-Path $packageRoot "install.ps1") -Force
+          Copy-Item -LiteralPath "scripts/uninstall.ps1" -Destination (Join-Path $packageRoot "uninstall.ps1") -Force
+          Copy-Item -LiteralPath "README.md" -Destination (Join-Path $packageRoot "README.md") -Force
+
+          Compress-Archive -Path (Join-Path $packageRoot "*") -DestinationPath $zipPath -CompressionLevel Optimal -Force
+          Write-Host "Created $zipPath"
+
+      - name: Upload Windows release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: canette-win-x64
+          path: release/canette-win-x64.zip
+          if-no-files-found: error

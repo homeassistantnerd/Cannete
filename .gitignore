@@ -1,0 +1,5 @@
+node_modules
+dist
+native/canette-helper/target
+*.log
+.DS_Store

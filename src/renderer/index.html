@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self';" />
+    <title>Canette — Music Ducking for DaVinci Resolve</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div id="app-shell" class="app-shell">
+      <div id="preview-badge" class="preview-badge" aria-hidden="true">
+        <span class="preview-badge-dot"></span>
+        <span>Browser Preview · Mock Resolve Engine</span>
+      </div>
+
+      <main class="canette-panel" aria-label="Canette music ducking panel">
+        <!-- 1. Header Bar -->
+        <header class="header-bar">
+          <div class="brand">
+            <div class="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none">
+                <!-- Minimalist duck-wave emblem -->
+                <path
+                  d="M6.2 13.6c0-2.6 2-4.6 4.5-4.6 1.2 0 2.3.4 3.1 1.1 1.2-.2 2.4-.7 3.2-1.5-.1 1.2-.6 2.2-1.4 3 .9.5 1.8.7 2.8.6-.7 1.3-1.8 2.1-3.2 2.4"
+                  stroke="#f5b731"
+                  stroke-width="1.65"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+                <path
+                  d="M4.5 16.4c1.6-1.3 3.2-1.3 4.8 0s3.2 1.3 4.8 0 3.2-1.3 5.4 0"
+                  stroke="#f5b731"
+                  stroke-width="1.65"
+                  stroke-linecap="round"
+                  opacity="0.85"
+                />
+                <circle cx="9.6" cy="11.4" r="1" fill="#f5b731" />
+              </svg>
+            </div>
+            <div class="brand-text">
+              <h1 class="brand-title">Canette</h1>
+              <span id="app-version" class="brand-version">v0.1.0</span>
+            </div>
+          </div>
+
+          <div class="header-actions">
+            <div
+              id="resolve-pill"
+              class="resolve-pill is-disconnected"
+              role="status"
+              aria-live="polite"
+            >
+              <span class="resolve-dot" aria-hidden="true"></span>
+              <span id="resolve-pill-label">Disconnected</span>
+            </div>
+            <button
+              id="pin-btn"
+              type="button"
+              class="icon-btn pin-btn"
+              aria-label="Always on top"
+              aria-pressed="true"
+              title="Keep panel above DaVinci Resolve"
+            >
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 17v5" />
+                <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />
+              </svg>
+            </button>
+          </div>
+        </header>
+
+        <!-- 2. Now Playing & Target Card -->
+        <section id="now-playing-card" class="card now-playing-card" aria-label="Now playing and target player">
+          <div class="target-row">
+            <div id="player-badge" class="player-badge" data-kind="other" aria-hidden="true"></div>
+            <div class="select-wrap">
+              <label for="target-select" class="sr-only">Target music player</label>
+              <select id="target-select" class="target-select" aria-label="Target music player">
+                <option value="auto">Auto-Follow</option>
+              </select>
+              <svg class="select-chevron" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+            </div>
+            <button
+              id="refresh-btn"
+              type="button"
+              class="icon-btn refresh-btn"
+              aria-label="Refresh detected music sessions"
+              title="Refresh sessions"
+            >
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                <polyline points="21 3 21 9 15 9" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="track-info">
+            <div id="track-title" class="track-title is-empty">No active music player</div>
+            <div id="track-artist" class="track-artist">Open Spotify, Apple Music, or YT Music</div>
+          </div>
+
+          <div id="browser-pill" class="browser-pill" hidden>
+            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="16" x2="12" y2="12" />
+              <line x1="12" y1="8" x2="12.01" y2="8" />
+            </svg>
+            <span>Browser audio session — ducks whole browser</span>
+          </div>
+        </section>
+
+        <!-- 3. Mode Segmented Control -->
+        <section class="mode-section" aria-label="Automation mode">
+          <div class="segmented-control" role="group" aria-label="When Resolve plays">
+            <button
+              type="button"
+              class="seg-btn is-active"
+              data-mode="duck"
+              aria-pressed="true"
+            >
+              <span class="seg-dot seg-dot-duck" aria-hidden="true"></span>
+              <span>Turn down</span>
+            </button>
+            <button
+              type="button"
+              class="seg-btn"
+              data-mode="pause"
+              aria-pressed="false"
+            >
+              <span class="seg-dot seg-dot-pause" aria-hidden="true"></span>
+              <span>Pause</span>
+            </button>
+            <button
+              type="button"
+              class="seg-btn"
+              data-mode="bypass"
+              aria-pressed="false"
+            >
+              <span class="seg-dot seg-dot-bypass" aria-hidden="true"></span>
+              <span>Leave alone</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- 4. Duck Volume Card -->
+        <section id="duck-card" class="card duck-card" aria-label="Duck volume settings">
+          <div id="duck-controls" class="duck-controls">
+            <div class="duck-header">
+              <label for="duck-slider" class="duck-label">Duck volume to</label>
+              <span id="duck-value-badge" class="duck-value-badge">20%</span>
+            </div>
+
+            <div class="slider-wrap">
+              <input
+                id="duck-slider"
+                type="range"
+                class="duck-slider"
+                min="0"
+                max="80"
+                step="1"
+                value="20"
+                aria-label="Duck volume percentage"
+              />
+            </div>
+
+            <div class="level-meter-wrap">
+              <div class="level-meter-track" aria-hidden="true">
+                <div id="level-meter-base" class="level-meter-base" style="width: 0%"></div>
+                <div id="level-meter-fill" class="level-meter-fill" style="width: 0%"></div>
+                <div id="level-meter-tick" class="level-meter-tick" style="left: 0%"></div>
+              </div>
+              <div class="level-meter-meta">
+                <span id="level-meter-label" class="level-meter-label">Live output</span>
+                <span id="level-meter-value" class="level-meter-value">—</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="card-divider" aria-hidden="true"></div>
+
+          <label class="toggle-row" for="source-audio-toggle">
+            <span class="toggle-text">Detect Source Viewer audio</span>
+            <input
+              id="source-audio-toggle"
+              type="checkbox"
+              class="toggle-input"
+              role="switch"
+            />
+            <span class="toggle-switch" aria-hidden="true">
+              <span class="toggle-thumb"></span>
+            </span>
+          </label>
+        </section>
+
+        <!-- 5. Your Music Remote Card -->
+        <section class="card remote-card" aria-label="Your music playback controls">
+          <div class="remote-label">Your music</div>
+          <div class="remote-controls">
+            <button
+              id="btn-prev"
+              type="button"
+              class="transport-btn"
+              aria-label="Previous track"
+              title="Previous track"
+            >
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+                <rect x="5" y="5" width="2.4" height="14" rx="1" />
+                <path d="M18.6 5.6a1 1 0 0 1 1.4.9v11a1 1 0 0 1-1.5.86l-9.2-5.5a1 1 0 0 1 0-1.72l9.3-5.54z" />
+              </svg>
+            </button>
+            <button
+              id="btn-play-pause"
+              type="button"
+              class="transport-btn transport-btn-primary"
+              aria-label="Play music"
+              aria-pressed="false"
+              title="Play / Pause"
+            >
+              <svg id="play-pause-icon" viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true">
+                <path d="M7.5 5.4a1 1 0 0 1 1.5-.86l10.2 6.6a1 1 0 0 1 0 1.72L9 19.46a1 1 0 0 1-1.5-.86V5.4z" />
+              </svg>
+            </button>
+            <button
+              id="btn-next"
+              type="button"
+              class="transport-btn"
+              aria-label="Next track"
+              title="Next track"
+            >
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+                <rect x="16.6" y="5" width="2.4" height="14" rx="1" />
+                <path d="M5.4 5.6a1 1 0 0 0-1.4.9v11a1 1 0 0 0 1.5.86l9.2-5.5a1 1 0 0 0 0-1.72L5.4 5.6z" />
+              </svg>
+            </button>
+          </div>
+        </section>
+
+        <!-- 6. Real-Time Status Footer -->
+        <footer class="status-footer" role="status" aria-live="polite">
+          <div class="status-left">
+            <span id="status-dot" class="status-dot status-idle" aria-hidden="true"></span>
+            <span id="status-text" class="status-text">initializing…</span>
+          </div>
+          <span id="timecode" class="timecode" hidden>00:00:00:00</span>
+        </footer>
+      </main>
+
+      <!-- Collapsible Resolve Simulator Drawer (browser preview mode only) -->
+      <div id="simulator-mount" class="simulator-mount" hidden></div>
+    </div>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
