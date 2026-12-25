@@ -1,4 +1,4 @@
-# Canette
+# Canette - means duckling in French
 
 Automatic music ducking and a compact floating mini-remote for **DaVinci Resolve Studio** on Windows.
 
